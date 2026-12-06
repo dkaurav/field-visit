@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Punch Visit</title>
+<style>
+  :root { --g:#1a7f37; --b:#0b57d0; --r:#c5221f; --mut:#5f6368; --bd:#dadce0; --bg:#f6f8fa; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:#202124; font-size:16px; }
+  header { background:var(--g); color:#fff; padding:12px 16px; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; }
+  header .who { font-size:13px; opacity:.9; margin-top:2px; }
+  main { padding:12px; max-width:640px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--bd); border-radius:10px; padding:12px; margin-bottom:12px; }
+  label.h { display:block; font-weight:600; font-size:14px; margin:0 0 6px; }
+  input, textarea, button, select { font:inherit; }
+  input[type=text], input[type=tel], textarea, select { width:100%; padding:10px; border:1px solid var(--bd); border-radius:8px; background:#fff; }
+  textarea { min-height:60px; }
+  .pick { position:relative; }
+  .list { position:absolute; left:0; right:0; top:100%; background:#fff; border:1px solid var(--bd); border-radius:8px;
+          max-height:260px; overflow:auto; z-index:10; box-shadow:0 4px 12px rgba(0,0,0,.12); }
+  .list div { padding:10px; border-bottom:1px solid #f1f3f4; }
+  .list div:active, .list div:hover { background:#e8f0fe; }
+  .list .sub { color:var(--mut); font-size:12px; }
+  .chosen { display:flex; justify-content:space-between; align-items:center; padding:10px; border:1px solid var(--g); background:#e6f4ea; border-radius:8px; }
+  .chosen a, a.lnk { color:var(--b); font-size:14px; margin-left:8px; white-space:nowrap; }
+  .btn { display:block; width:100%; padding:14px; border:none; border-radius:10px; background:var(--g); color:#fff; font-weight:600; font-size:17px; text-align:center; text-decoration:none; }
+  .btn.sec { background:#fff; color:var(--b); border:1px solid var(--b); }
+  .btn.small { padding:8px; font-size:14px; width:auto; display:inline-block; }
+  .btn:disabled { opacity:.5; }
+  .err { color:var(--r); font-size:14px; margin-top:8px; white-space:pre-wrap; }
+  .msg { padding:12px; border-radius:10px; margin-bottom:12px; }
+  .msg.ok { background:#e6f4ea; border:1px solid var(--g); }
+  .msg.warn { background:#fef7e0; border:1px solid #f9ab00; }
+  .msg.bad { background:#fce8e6; border:1px solid var(--r); }
+  .muted { color:var(--mut); font-size:13px; }
+  .hidden { display:none !important; }
+  .chk { display:flex; align-items:center; gap:10px; padding:10px; border:1px solid var(--bd); border-radius:8px; margin-bottom:8px; }
+  .chk input { width:22px; height:22px; }
+  .chk.dis { opacity:.45; }
+  .loc { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:#f9ab00; margin-right:6px; }
+  .dot.ok { background:var(--g); } .dot.bad { background:var(--r); }
+  #selfiePrev { max-width:140px; border-radius:8px; display:block; margin-bottom:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Punch Visit</h1>
+  <div class="who" id="who">Loading…</div>
+</header>
+<main>
+  <div id="banner"></div>
+
+  <div id="form" class="hidden">
+    <div class="card">
+      <label class="h">Your location</label>
+      <div class="loc"><div id="locText"><span class="dot"></span>Getting location…</div>
+        <button class="btn sec small" type="button" id="locRetry">Refresh</button></div>
+      <div id="locHelp" class="muted hidden" style="margin-top:8px"></div>
+      <label class="chk hidden" id="noGpsRow" style="margin-top:8px"><input type="checkbox" id="noGps"> Submit without location (the office will see it flagged)</label>
+    </div>
+
+    <div class="card">
+      <label class="h">Customer / shop</label>
+      <div id="custBox"></div>
+      <div id="newShop" class="hidden">
+        <input type="text" id="shopName" maxlength="120" placeholder="Shop name">
+        <div style="height:8px"></div>
+        <input type="tel" id="shopPhone" maxlength="14" inputmode="tel" placeholder="Phone (optional)">
+        <div style="margin-top:8px"><a href="#" class="lnk" id="backToList" style="margin-left:0">← Pick from the customer list instead</a></div>
+      </div>
+      <div style="margin-top:8px" id="newShopLinkRow"><a href="#" class="lnk" id="newShopLink" style="margin-left:0">+ New shop (not in the list)</a></div>
+    </div>
+
+    <div class="card">
+      <label class="h">What happened? (tick all that apply)</label>
+      <div id="outcomes"></div>
+      <div id="reasonBox" class="hidden">
+        <label class="h" style="margin-top:8px">Reason for no order</label>
+        <select id="reason"></select>
+        <input type="text" id="reasonText" class="hidden" maxlength="200" placeholder="Type the reason" style="margin-top:8px">
+      </div>
+      <label class="h" style="margin-top:12px">Remarks (optional)</label>
+      <textarea id="remarks" maxlength="500" placeholder="e.g. owner asked to come back on Monday"></textarea>
+    </div>
+
+    <div class="card">
+      <label class="h">Selfie at the counter (optional)</label>
+      <img id="selfiePrev" class="hidden" alt="selfie">
+      <input type="file" id="selfieIn" accept="image/*" capture="user" class="hidden">
+      <button class="btn sec" type="button" id="selfieBtn">📷 Take selfie</button>
+      <div style="margin-top:6px"><a href="#" class="lnk hidden" id="selfieDel" style="margin-left:0">Remove selfie</a></div>
+    </div>
+
+    <button class="btn" id="send" type="button">Submit visit</button>
+    <div class="err" id="sendErr"></div>
+  </div>
+
+  <div id="done" class="hidden"></div>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
+  function show(id, on) { $(id).classList.toggle('hidden', !on); }
+  function newRef() { return 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  function fatal(msg) { $('banner').innerHTML = '<div class="msg bad">' + esc(msg) + '</div>'; show('form', false); }
+
+  // ---- link parameters (after "#", so they never reach a server) ----
+  var P = {};
+  location.hash.replace(/^#/, '').split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) P[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
+  var SCRIPT = /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+\/|macros\/)s\/[\w-]+\/(exec|dev)$/;
+  if (!P.t || !SCRIPT.test(P.u || '')) return fatal('This link is not complete. Open the order form and tap "Punch Visit" again.');
+  var ORDER_PAGE = SCRIPT.test(P.o || '') ? P.o : '';
+
+  var D = null;
+  var st = { ref: newRef(), cust: null, newShop: false, pos: null, selfie: '', busy: false };
+
+  function api(action, payload, ok, fail) {
+    fetch(P.u, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                 body: JSON.stringify({ vt: P.t, action: action, payload: payload || {} }) })
+      .then(function (r) { return r.text(); })
+      .then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { throw new Error('Server did not respond properly. Check your internet and try again.'); }
+                           if (!j.ok) throw new Error(j.error || 'Unknown error'); ok(j); })
+      .catch(function (e) { (fail || fatal)(String(e && e.message || e).replace(/^TypeError: Failed to fetch$/, 'No internet connection – try again when you have signal.')); });
+  }
+
+  // ---- location ----
+  function getLoc() {
+    $('locText').innerHTML = '<span class="dot"></span>Getting location…';
+    show('locHelp', false);
+    if (!navigator.geolocation) return locFail('This browser cannot share location. Open the link in Chrome.');
+    navigator.geolocation.getCurrentPosition(function (p) {
+      st.pos = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy), t: new Date(p.timestamp).toISOString() };
+      var good = st.pos.acc <= 100;
+      $('locText').innerHTML = '<span class="dot ' + (good ? 'ok' : '') + '"></span>Location found (±' + st.pos.acc + ' m)' + (good ? '' : ' – weak, tap Refresh near the door');
+      show('noGpsRow', false); $('noGps').checked = false;
+    }, function (e) {
+      locFail(e.code === 1 ? 'Location is blocked. Tap the lock icon (or ⋮ → Settings → Site settings) → Location → Allow, then tap Refresh.'
+                           : 'Could not get your location (' + (e.code === 3 ? 'took too long' : 'GPS unavailable') + '). Turn on Location in phone settings and tap Refresh.');
+    }, { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 });
+  }
+  function locFail(msg) {
+    st.pos = null;
+    $('locText').innerHTML = '<span class="dot bad"></span>No location';
+    $('locHelp').textContent = msg; show('locHelp', true); show('noGpsRow', true);
+  }
+  $('locRetry').onclick = getLoc;
+
+  // ---- customer picker (same search as the order form: "kk ag" finds "K.K. AGENCIES") ----
+  function drawCustomer() {
+    var box = $('custBox');
+    show('newShop', st.newShop); show('newShopLinkRow', !st.newShop && !st.cust);
+    if (st.newShop) { box.innerHTML = ''; return; }
+    if (st.cust) {
+      box.innerHTML = '<div class="chosen"><span>' + esc(st.cust.name) + '</span><a href="#" id="chg">Change</a></div>';
+      $('chg').onclick = function (e) { e.preventDefault(); st.cust = null; drawCustomer(); box.querySelector('input').focus(); };
+      return;
+    }
+    box.innerHTML = '<div class="pick"><input type="text" autocomplete="off" placeholder="Type customer name…"><div class="list hidden"></div></div>';
+    var inp = box.querySelector('input'), lst = box.querySelector('.list');
+    function draw() {
+      var words = inp.value.toLowerCase().split(/\s+/).filter(Boolean);
+      var hits = D.customers.filter(function (x) {
+        var n = (x.name + ' ' + (x.place || '')).toLowerCase(), flat = n.replace(/[^a-z0-9]+/g, '');
+        return words.every(function (w) { var fw = w.replace(/[^a-z0-9]+/g, ''); return n.indexOf(w) >= 0 || (fw && flat.indexOf(fw) >= 0); });
+      }).slice(0, 40);
+      lst.innerHTML = hits.length ? hits.map(function (x, i) { return '<div data-i="' + i + '">' + esc(x.name) + (x.place ? '<div class="sub">' + esc(x.place) + '</div>' : '') + '</div>'; }).join('')
+                                  : '<div class="sub">No match – use "+ New shop" below</div>';
+      Array.prototype.forEach.call(lst.querySelectorAll('[data-i]'), function (d) {
+        d.onmousedown = function (ev) { ev.preventDefault(); st.cust = hits[Number(d.getAttribute('data-i'))]; drawCustomer(); };
+      });
+      lst.classList.remove('hidden');
+    }
+    inp.oninput = draw; inp.onfocus = draw;
+    inp.onblur = function () { setTimeout(function () { lst.classList.add('hidden'); }, 150); };
+  }
+  $('newShopLink').onclick = function (e) { e.preventDefault(); st.newShop = true; st.cust = null; drawCustomer(); $('shopName').focus(); };
+  $('backToList').onclick = function (e) { e.preventDefault(); st.newShop = false; drawCustomer(); };
+
+  // ---- outcomes ----
+  function drawOutcomes() {
+    $('outcomes').innerHTML = D.outcomes.map(function (o, i) { return '<label class="chk"><input type="checkbox" value="' + esc(o) + '" data-i="' + i + '"> ' + esc(o) + '</label>'; }).join('');
+    $('reason').innerHTML = '<option value="">– pick a reason –</option>' + D.reasons.map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('');
+    Array.prototype.forEach.call($('outcomes').querySelectorAll('input'), function (c) { c.onchange = syncOutcomes; });
+    $('reason').onchange = function () { show('reasonText', $('reason').value === 'Other'); };
+  }
+  function picked() { return Array.prototype.filter.call($('outcomes').querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; }); }
+  function syncOutcomes() {
+    var p = picked(), no = p.indexOf('No order') >= 0, yes = p.indexOf('Order taken') >= 0;
+    Array.prototype.forEach.call($('outcomes').querySelectorAll('input'), function (c) {
+      var off = (c.value === 'Order taken' && no) || (c.value === 'No order' && yes);
+      c.disabled = off; c.parentNode.classList.toggle('dis', off);
+    });
+    show('reasonBox', no);
+  }
+
+  // ---- selfie: shrink to max 800 px JPEG (~100–150 KB) on the phone ----
+  $('selfieBtn').onclick = function () { $('selfieIn').click(); };
+  $('selfieIn').onchange = function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    $('selfieBtn').textContent = 'Processing…';
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function () {
+      var s = Math.min(1, 800 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      var q = 0.7, out = c.toDataURL('image/jpeg', q);
+      while (out.length > 400000 && q > 0.3) { q -= 0.15; out = c.toDataURL('image/jpeg', q); }
+      st.selfie = out; URL.revokeObjectURL(url);
+      $('selfiePrev').src = out; show('selfiePrev', true); show('selfieDel', true);
+      $('selfieBtn').textContent = '📷 Retake selfie';
+    };
+    img.onerror = function () { $('selfieBtn').textContent = '📷 Take selfie'; alert('Could not read that photo – try again.'); };
+    img.src = url;
+  };
+  $('selfieDel').onclick = function (e) { e.preventDefault(); st.selfie = ''; $('selfieIn').value = ''; show('selfiePrev', false); show('selfieDel', false); $('selfieBtn').textContent = '📷 Take selfie'; };
+
+  // ---- submit ----
+  function collect() {
+    var p = { clientRef: st.ref, outcomes: picked(), remarks: $('remarks').value.trim(), selfie: st.selfie };
+    if (st.newShop) {
+      p.newShopName = $('shopName').value.trim(); p.newShopPhone = $('shopPhone').value.trim();
+      if (p.newShopName.length < 2) throw new Error('Type the shop name.');
+    } else {
+      if (!st.cust) throw new Error('Pick the customer from the list, or tap "+ New shop".');
+      p.customerId = st.cust.id;
+    }
+    if (!p.outcomes.length) throw new Error('Tick at least one outcome.');
+    if (p.outcomes.indexOf('No order') >= 0) {
+      p.reason = $('reason').value; p.reasonText = $('reasonText').value.trim();
+      if (!p.reason) throw new Error('Pick the reason for no order.');
+      if (p.reason === 'Other' && !p.reasonText) throw new Error('Type the reason for no order.');
+    }
+    if (st.pos) { p.lat = st.pos.lat; p.lng = st.pos.lng; p.acc = st.pos.acc; p.phoneTime = st.pos.t; }
+    else if ($('noGps').checked) p.noGps = true;
+    else throw new Error('Location is missing. Allow location and tap Refresh, or tick "Submit without location".');
+    return p;
+  }
+  $('send').onclick = function () {
+    if (st.busy) return;
+    $('sendErr').textContent = '';
+    var p; try { p = collect(); } catch (e) { $('sendErr').textContent = e.message; return; }
+    st.busy = true; $('send').disabled = true; $('send').textContent = 'Submitting…';
+    api('vsubmit', p, function (j) {
+      var r = j.result, flag = r.flag || '';
+      var bad = /FAR|WEAK|NO GPS/.test(flag);
+      var h = '<div class="msg ' + (bad ? 'warn' : 'ok') + '"><b>Visit ' + esc(r.visitId) + ' saved ✔</b><br>' + esc(r.customer) +
+              (flag ? '<div class="muted" style="margin-top:4px">' + esc(flag) + '</div>' : '') + '</div>';
+      if (r.canOrder && ORDER_PAGE) {
+        h += '<a class="btn" href="' + esc(ORDER_PAGE + '?b=' + encodeURIComponent(r.branch) + '&cust=' + encodeURIComponent(r.customerId) + '&visit=' + encodeURIComponent(r.visitId)) +
+             '">📝 Take order for this shop</a><div style="height:8px"></div>';
+      }
+      h += '<button class="btn sec" type="button" id="another">Punch another visit</button>' +
+           '<p class="muted">This visit link works for ' + Math.max(0, Math.round((D.expires - Date.now()) / 60000)) + ' more minutes. After that, open it again from the order form.</p>';
+      $('done').innerHTML = h; show('form', false); show('done', true); window.scrollTo(0, 0);
+      $('another').onclick = reset;
+    }, function (msg) {
+      st.busy = false; $('send').disabled = false; $('send').textContent = 'Submit visit';
+      $('sendErr').textContent = msg + '\nYour visit is still on screen – tap "Submit visit" again. It will not be saved twice.';
+    });
+  };
+  function reset() {
+    st = { ref: newRef(), cust: null, newShop: false, pos: null, selfie: '', busy: false };
+    $('shopName').value = ''; $('shopPhone').value = ''; $('remarks').value = ''; $('reasonText').value = '';
+    $('selfieDel').onclick({ preventDefault: function () {} });
+    $('send').disabled = false; $('send').textContent = 'Submit visit';
+    drawOutcomes(); syncOutcomes(); drawCustomer();
+    show('done', false); show('form', true); $('banner').innerHTML = '';
+    getLoc(); window.scrollTo(0, 0);
+  }
+
+  // ---- start ----
+  getLoc();                                   // ask for location straight away (needs the page to be open in Chrome)
+  api('vinit', {}, function (j) {
+    D = j.init;
+    $('title').textContent = 'Punch Visit – ' + D.branch;
+    $('who').textContent = D.salesman + ' · ' + D.email;
+    drawOutcomes(); syncOutcomes(); drawCustomer();
+    show('form', true);
+  });
+})();
+</script>
+</body>
+</html>
